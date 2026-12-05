@@ -6,7 +6,7 @@ that license: Playwright is licensed under the Apache License 2.0.
 
 - Playwright license: https://github.com/microsoft/playwright/blob/main/LICENSE
 - Source repository: https://github.com/m4ttheweric/playwright
-- Source commit: `4e97d4f1291951f0687b170fa0ef0860b81493d9`
+- Source commit: `c9a68073199b1c9b8d4d1653068eb423010ba19e`
 
 The MIT license covers this plugin's own source. The runtime and Chrome
 extension artifacts it downloads remain Apache-2.0 works of the Playwright
@@ -17,20 +17,20 @@ project and its contributors.
 The URLs in `runtime-lock.json` are immutable release coordinates: a specific
 tag, never `latest`, so the bytes behind them cannot change without the lock
 changing. The artifacts are built from that commit of the fork; publishing the
-`fast-browser-v0.1.7` tag and its release assets is part of cutting
+`fast-browser-v0.1.8` tag and its release assets is part of cutting
 the release this lock belongs to, and the installer verifies both checksums
 after download regardless.
 
-- Runtime: `fast-browser-mcp-0.1.7.tar.gz`
-  SHA-256 `371e92ac03f5b02e71ff32dc0db0bfcf9a32c29c8499748b5f80db9c82cab9ef`
-  https://github.com/m4ttheweric/playwright/releases/download/fast-browser-v0.1.7/fast-browser-mcp-0.1.7.tar.gz
-- Chrome extension: `fast-browser-extension-0.1.7.zip`
-  SHA-256 `b6bccac5cdd19c5588b6c9f77847877a88021acb55a67ad3153085ac2efe63a7`
-  https://github.com/m4ttheweric/playwright/releases/download/fast-browser-v0.1.7/fast-browser-extension-0.1.7.zip
-  Extension ID `fnfikoifhimpdedpdepehibjjkcfbacm`, version `0.2.11`
-- Signed Chrome extension: `fast-browser-extension-0.1.7.crx`
-  SHA-256 `b98600eb6b42a2e3d40cc4a165c02a7b64da7cfefc288e4b4214756cec8a41ca`
-  https://github.com/m4ttheweric/playwright/releases/download/fast-browser-v0.1.7/fast-browser-extension-0.1.7.crx
+- Runtime: `fast-browser-mcp-0.1.8.tar.gz`
+  SHA-256 `152f4ade2f81fc92d6e45b1ad6ddfcd9cd8fccc41c21c3abf9cdff124cb7bd9a`
+  https://github.com/m4ttheweric/playwright/releases/download/fast-browser-v0.1.8/fast-browser-mcp-0.1.8.tar.gz
+- Chrome extension: `fast-browser-extension-0.1.8.zip`
+  SHA-256 `57079639d8b2c36c67dd0e92f02fa70bef1bed64faa441261493e482c0267e44`
+  https://github.com/m4ttheweric/playwright/releases/download/fast-browser-v0.1.8/fast-browser-extension-0.1.8.zip
+  Extension ID `fnfikoifhimpdedpdepehibjjkcfbacm`, version `0.2.12`
+- Signed Chrome extension: `fast-browser-extension-0.1.8.crx`
+  SHA-256 `5996cbc6eab013cbe296c79de0ee8a9b9d4e47cc6c0b78dcf9a90c2051790a24`
+  https://github.com/m4ttheweric/playwright/releases/download/fast-browser-v0.1.8/fast-browser-extension-0.1.8.crx
   The zip above wrapped in a CRX3 signature, so the two install identical
   bytes. `setup` installs the zip; the CRX is for an unattended installer that
   registers the extension with Chrome itself.
@@ -51,7 +51,7 @@ still agree; hand-editing either one alone fails that gate rather than silently
 publishing stale provenance.
 
 An unpublished local build can still be installed with a URL-free
-`fast-browser-release-0.1.7.json` beside the runtime and extension archives it
+`fast-browser-release-0.1.8.json` beside the runtime and extension archives it
 names, passed via `--runtime-lock`. That local manifest and the locked hashes provide the
 same provenance without reaching the network.
 

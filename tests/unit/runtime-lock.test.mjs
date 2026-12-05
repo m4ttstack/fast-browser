@@ -310,28 +310,28 @@ test('bundled lock pins the intended candidate identity and immutable artifact U
 
   assert.deepEqual(lock, {
     schemaVersion: 1,
-    productVersion: '0.1.7',
-    sourceCommit: '4e97d4f1291951f0687b170fa0ef0860b81493d9',
+    productVersion: '0.1.8',
+    sourceCommit: 'c9a68073199b1c9b8d4d1653068eb423010ba19e',
     protocolVersion: 2,
     runtime: {
       url: 'https://github.com/m4ttheweric/playwright/releases/download/'
-        + 'fast-browser-v0.1.7/fast-browser-mcp-0.1.7.tar.gz',
-      file: 'fast-browser-mcp-0.1.7.tar.gz',
-      sha256: '371e92ac03f5b02e71ff32dc0db0bfcf9a32c29c8499748b5f80db9c82cab9ef',
+        + 'fast-browser-v0.1.8/fast-browser-mcp-0.1.8.tar.gz',
+      file: 'fast-browser-mcp-0.1.8.tar.gz',
+      sha256: '152f4ade2f81fc92d6e45b1ad6ddfcd9cd8fccc41c21c3abf9cdff124cb7bd9a',
       node: '>=20',
     },
     extension: {
       url: 'https://github.com/m4ttheweric/playwright/releases/download/'
-        + 'fast-browser-v0.1.7/fast-browser-extension-0.1.7.zip',
-      file: 'fast-browser-extension-0.1.7.zip',
-      sha256: 'b6bccac5cdd19c5588b6c9f77847877a88021acb55a67ad3153085ac2efe63a7',
+        + 'fast-browser-v0.1.8/fast-browser-extension-0.1.8.zip',
+      file: 'fast-browser-extension-0.1.8.zip',
+      sha256: '57079639d8b2c36c67dd0e92f02fa70bef1bed64faa441261493e482c0267e44',
       id: 'fnfikoifhimpdedpdepehibjjkcfbacm',
-      version: '0.2.11',
+      version: '0.2.12',
       crx: {
         url: 'https://github.com/m4ttheweric/playwright/releases/download/'
-          + 'fast-browser-v0.1.7/fast-browser-extension-0.1.7.crx',
-        file: 'fast-browser-extension-0.1.7.crx',
-        sha256: 'b98600eb6b42a2e3d40cc4a165c02a7b64da7cfefc288e4b4214756cec8a41ca',
+          + 'fast-browser-v0.1.8/fast-browser-extension-0.1.8.crx',
+        file: 'fast-browser-extension-0.1.8.crx',
+        sha256: '5996cbc6eab013cbe296c79de0ee8a9b9d4e47cc6c0b78dcf9a90c2051790a24',
       },
     },
     renderer: {
