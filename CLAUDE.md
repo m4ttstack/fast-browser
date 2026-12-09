@@ -103,9 +103,14 @@ cosmetic icon bump to 0.2.12 broke v2.39.0, which needed the v2.39.1 patch.
 
 So the order is: pin here, get the mattstack release that bundles this
 fast-browser out (`rt-tray/deps.lock` in m4ttstack/mattstack), then run
-`npm run publish-extension`. The script refuses until `releases/latest` of
-m4ttstack/mattstack bundles this version. Never work around that refusal; ship
-the mattstack release.
+`npm run publish-extension -- <store-zip>`. The script refuses until
+`releases/latest` of m4ttstack/mattstack bundles this version. Never work around
+that refusal; ship the mattstack release.
+
+The script checks only the latest release. Macs that have not updated yet still
+run an older bundle, so they fail doctor once Chrome takes the new store copy.
+Store review adds a day or two, and a cosmetic change never needs to ship at
+all.
 
 ## Before blaming your change for a test failure
 

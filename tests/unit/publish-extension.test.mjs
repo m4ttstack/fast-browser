@@ -198,6 +198,12 @@ test('assertShippedAppBundles passes when the shipped app bundles this version o
   assertShippedAppBundles({ tag: 'v2.39.1', version: '0.1.22' }, '0.1.22', '0.2.12');
   assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.23' }, '0.1.22', '0.2.12');
   assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.10' }, '0.1.9', '0.2.12');
+  assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.0' }, '0.1.0-alpha.9', '0.2.12');
+  assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.0-alpha.10' }, '0.1.0-alpha.9', '0.2.12');
+});
+
+test('assertShippedAppBundles ranks a prerelease below its release', () => {
+  assert.throws(() => assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.23-alpha.1' }, '0.1.23', '0.2.13'), /bundles fast-browser 0\.1\.23-alpha\.1/);
 });
 
 test('runPublish refuses, even as a dry run, before touching the store when the shipped app lags', async () => {

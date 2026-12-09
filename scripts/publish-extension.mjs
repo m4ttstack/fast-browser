@@ -110,8 +110,26 @@ export async function shippedFastBrowser(fetchFn) {
   return { tag, version: row.version };
 }
 
+export function compareVersions(a, b) {
+  const cut = (v) => {
+    const i = v.indexOf('-');
+    return i < 0 ? [v, undefined] : [v.slice(0, i), v.slice(i + 1)];
+  };
+  const [coreA, preA] = cut(a);
+  const [coreB, preB] = cut(b);
+  const nums = (core) => core.split('.').map(Number);
+  const [na, nb] = [nums(coreA), nums(coreB)];
+  for (let i = 0; i < 3; i += 1) {
+    if (na[i] !== nb[i]) return na[i] - nb[i];
+  }
+  if (preA === undefined || preB === undefined) {
+    return (preA === undefined ? 1 : 0) - (preB === undefined ? 1 : 0);
+  }
+  return preA.localeCompare(preB, undefined, { numeric: true });
+}
+
 export function assertShippedAppBundles(shipped, ownVersion, zipVersion) {
-  if (shipped.version.localeCompare(ownVersion, undefined, { numeric: true }) >= 0) return;
+  if (compareVersions(shipped.version, ownVersion) >= 0) return;
   throw new Error(
     `mattstack ${shipped.tag}, the shipped app, bundles fast-browser ${shipped.version}, whose doctor pins an older extension. `
     + `Publishing ${zipVersion} to the store would break doctor on every installed app once Chrome auto-updates. `
