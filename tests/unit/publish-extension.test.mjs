@@ -7,6 +7,8 @@ import {
   publishItem,
   manifestVersionFromZip,
   assertLockCoherence,
+  shippedFastBrowser,
+  assertShippedAppBundles,
   runPublish,
   KEYCHAIN_SERVICES,
 } from '../../scripts/publish-extension.mjs';
@@ -28,6 +30,24 @@ function fakeFetch(routes) {
 }
 
 const okJson = (body) => () => ({ ok: true, status: 200, json: async () => body });
+const okText = (text) => () => ({ ok: true, status: 200, text: async () => text });
+
+function depsLock(fastBrowserVersion) {
+  return JSON.stringify({
+    schema: 1,
+    tools: [
+      { name: 'jq', version: '1.8.2' },
+      { name: 'fast-browser', version: fastBrowserVersion },
+    ],
+  });
+}
+
+function shippedRoutes(fastBrowserVersion, tag = 'v2.39.1') {
+  return [
+    ['api.github.com/repos/m4ttstack/mattstack/releases/latest', okJson({ tag_name: tag })],
+    [`raw.githubusercontent.com/m4ttstack/mattstack/${tag}/rt-tray/deps.lock`, okText(depsLock(fastBrowserVersion))],
+  ];
+}
 
 test('refreshAccessToken posts the refresh grant and returns the access token', async () => {
   const fetchFn = fakeFetch([['oauth2.googleapis.com/token', okJson({ access_token: 'at-9', expires_in: 3599 })]]);
@@ -93,10 +113,11 @@ test('assertLockCoherence refuses a zip whose manifest version differs from runt
 });
 
 test('runPublish dry run: uploads nothing, publishes nothing, reports the plan', async () => {
-  const fetchFn = fakeFetch([['oauth2.googleapis.com/token', okJson({ access_token: 'at-9' })]]);
+  const fetchFn = fakeFetch([...shippedRoutes('0.1.22'), ['oauth2.googleapis.com/token', okJson({ access_token: 'at-9' })]]);
   const out = [];
   const res = await runPublish({
     fetchFn,
+    readPackage: async () => ({ version: '0.1.22' }),
     execFn: async () => ({ code: 0, stdout: JSON.stringify({ version: '0.2.12' }), stderr: '' }),
     readSecret: async (service) => ({ [KEYCHAIN_SERVICES.clientId]: 'id-1', [KEYCHAIN_SERVICES.clientSecret]: 'sec-1', [KEYCHAIN_SERVICES.refreshToken]: 'ref-1' })[service],
     readFile: async () => Buffer.from('zipbytes'),
@@ -112,12 +133,14 @@ test('runPublish dry run: uploads nothing, publishes nothing, reports the plan',
 
 test('runPublish full run: token, upload, publish, in that order', async () => {
   const fetchFn = fakeFetch([
+    ...shippedRoutes('0.1.22'),
     ['oauth2.googleapis.com/token', okJson({ access_token: 'at-9' })],
     [`upload/chromewebstore/v1.1/items/${ITEM_ID}`, okJson({ uploadState: 'SUCCESS' })],
     [`items/${ITEM_ID}/publish`, okJson({ status: ['OK'] })],
   ]);
   const res = await runPublish({
     fetchFn,
+    readPackage: async () => ({ version: '0.1.22' }),
     execFn: async () => ({ code: 0, stdout: JSON.stringify({ version: '0.2.12' }), stderr: '' }),
     readSecret: async (service) => ({ [KEYCHAIN_SERVICES.clientId]: 'id-1', [KEYCHAIN_SERVICES.clientSecret]: 'sec-1', [KEYCHAIN_SERVICES.refreshToken]: 'ref-1' })[service],
     readFile: async () => Buffer.from('zipbytes'),
@@ -128,9 +151,10 @@ test('runPublish full run: token, upload, publish, in that order', async () => {
   });
   assert.equal(res, 0);
   const urls = fetchFn.calls.map((c) => c.url);
-  assert.ok(urls[0].includes('oauth2'));
-  assert.ok(urls[1].includes('upload/chromewebstore'));
-  assert.ok(urls[2].includes('/publish'));
+  const storeUrls = urls.filter((u) => !u.includes('github'));
+  assert.ok(storeUrls[0].includes('oauth2'));
+  assert.ok(storeUrls[1].includes('upload/chromewebstore'));
+  assert.ok(storeUrls[2].includes('/publish'));
 });
 
 test('runPublish refuses to publish when a keychain credential is missing', async () => {
@@ -146,6 +170,54 @@ test('runPublish refuses to publish when a keychain credential is missing', asyn
     err: () => {},
   });
   assert.equal(res, 1);
+});
+
+test('shippedFastBrowser reads the fast-browser row from the latest mattstack release', async () => {
+  const shipped = await shippedFastBrowser(fakeFetch(shippedRoutes('0.1.21', 'v2.39.0')));
+  assert.deepEqual(shipped, { tag: 'v2.39.0', version: '0.1.21' });
+});
+
+test('shippedFastBrowser fails closed when GitHub cannot be read', async () => {
+  const fetchFn = fakeFetch([
+    ['api.github.com/repos/m4ttstack/mattstack/releases/latest', () => ({ ok: false, status: 503, json: async () => ({}) })],
+  ]);
+  await assert.rejects(() => shippedFastBrowser(fetchFn), /could not read the latest mattstack release/);
+});
+
+test('assertShippedAppBundles refuses when the shipped app bundles an older fast-browser', () => {
+  assert.throws(
+    () => assertShippedAppBundles({ tag: 'v2.39.0', version: '0.1.21' }, '0.1.22', '0.2.12'),
+    (e) => /mattstack v2\.39\.0/.test(e.message)
+      && /bundles fast-browser 0\.1\.21/.test(e.message)
+      && /break doctor on every installed app/.test(e.message)
+      && /bundles fast-browser 0\.1\.22 first/.test(e.message),
+  );
+});
+
+test('assertShippedAppBundles passes when the shipped app bundles this version or newer', () => {
+  assertShippedAppBundles({ tag: 'v2.39.1', version: '0.1.22' }, '0.1.22', '0.2.12');
+  assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.23' }, '0.1.22', '0.2.12');
+  assertShippedAppBundles({ tag: 'v2.40.0', version: '0.1.10' }, '0.1.9', '0.2.12');
+});
+
+test('runPublish refuses, even as a dry run, before touching the store when the shipped app lags', async () => {
+  const fetchFn = fakeFetch([...shippedRoutes('0.1.21', 'v2.39.0')]);
+  const errs = [];
+  const res = await runPublish({
+    fetchFn,
+    readPackage: async () => ({ version: '0.1.22' }),
+    execFn: async () => ({ code: 0, stdout: JSON.stringify({ version: '0.2.12' }), stderr: '' }),
+    readSecret: async (service) => ({ [KEYCHAIN_SERVICES.clientId]: 'id-1', [KEYCHAIN_SERVICES.clientSecret]: 'sec-1', [KEYCHAIN_SERVICES.refreshToken]: 'ref-1' })[service],
+    readFile: async () => Buffer.from('z'),
+    readLock: async () => ({ extension: { id: ITEM_ID, version: '0.2.12' } }),
+    zipPath: '/tmp/ext.zip',
+    dryRun: true,
+    out: () => {},
+    err: (s) => errs.push(s),
+  });
+  assert.equal(res, 1);
+  assert.equal(fetchFn.calls.filter((c) => !c.url.includes('github')).length, 0);
+  assert.match(errs.join('\n'), /bundles fast-browser 0\.1\.21/);
 });
 
 // ── cws-mint-token ──────────────────────────────────────────────────────────

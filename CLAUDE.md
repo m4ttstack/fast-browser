@@ -92,6 +92,21 @@ gate asserts `THIRD_PARTY_NOTICES.md` reproduces every value in it. These fail
 loudly on a partial pin, which is the point. Update them to the new values;
 never loosen or delete them to get green.
 
+## Publishing the extension to the Chrome Web Store: mattstack ships first
+
+The store copy reaches every user's Chrome within a day or two of review, on its
+own. The fast-browser bundled in the mattstack app moves only with a mattstack
+release, and its `doctor` and setup pin one exact extension version. Publish a
+new extension before a mattstack release bundles the matching fast-browser, and
+every installed app fails doctor at once. That happened on 2026-12-07: a
+cosmetic icon bump to 0.2.12 broke v2.39.0, which needed the v2.39.1 patch.
+
+So the order is: pin here, get the mattstack release that bundles this
+fast-browser out (`rt-tray/deps.lock` in m4ttstack/mattstack), then run
+`npm run publish-extension`. The script refuses until `releases/latest` of
+m4ttstack/mattstack bundles this version. Never work around that refusal; ship
+the mattstack release.
+
 ## Before blaming your change for a test failure
 
 This suite is green at 1669/1669 (33 skipped) and the fork's extension suite
