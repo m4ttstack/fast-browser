@@ -9,6 +9,11 @@
  * The zip's manifest version must match runtime-lock.json's extension
  * version: that file's pin-runtime flow owns the lock, this script only
  * refuses to publish a package the lock does not describe.
+ *
+ * It also refuses unless the latest mattstack release already bundles this
+ * fast-browser: the store auto-updates every user's Chrome within a day or two,
+ * while the app's bundled copy, whose doctor pins one exact extension version,
+ * moves only with a mattstack release.
  */
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -86,6 +91,52 @@ export function assertLockCoherence(lock, zipVersion) {
   }
 }
 
+const MATTSTACK_REPO = 'm4ttstack/mattstack';
+
+export async function shippedFastBrowser(fetchFn) {
+  const latest = await fetchFn(`https://api.github.com/repos/${MATTSTACK_REPO}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+  const tag = latest.ok ? (await latest.json()).tag_name : null;
+  if (!tag) {
+    throw new Error(`could not read the latest mattstack release (HTTP ${latest.status}); refusing to publish without knowing what installed apps pin`);
+  }
+  const lockRes = await fetchFn(`https://raw.githubusercontent.com/${MATTSTACK_REPO}/${tag}/rt-tray/deps.lock`);
+  if (!lockRes.ok) {
+    throw new Error(`could not read rt-tray/deps.lock at mattstack ${tag} (HTTP ${lockRes.status}); refusing to publish`);
+  }
+  const row = (JSON.parse(await lockRes.text()).tools ?? []).find((t) => t.name === 'fast-browser');
+  if (!row?.version) throw new Error(`mattstack ${tag} deps.lock has no fast-browser row; refusing to publish`);
+  return { tag, version: row.version };
+}
+
+export function compareVersions(a, b) {
+  const cut = (v) => {
+    const i = v.indexOf('-');
+    return i < 0 ? [v, undefined] : [v.slice(0, i), v.slice(i + 1)];
+  };
+  const [coreA, preA] = cut(a);
+  const [coreB, preB] = cut(b);
+  const nums = (core) => core.split('.').map(Number);
+  const [na, nb] = [nums(coreA), nums(coreB)];
+  for (let i = 0; i < 3; i += 1) {
+    if (na[i] !== nb[i]) return na[i] - nb[i];
+  }
+  if (preA === undefined || preB === undefined) {
+    return (preA === undefined ? 1 : 0) - (preB === undefined ? 1 : 0);
+  }
+  return preA.localeCompare(preB, undefined, { numeric: true });
+}
+
+export function assertShippedAppBundles(shipped, ownVersion, zipVersion) {
+  if (compareVersions(shipped.version, ownVersion) >= 0) return;
+  throw new Error(
+    `mattstack ${shipped.tag}, the shipped app, bundles fast-browser ${shipped.version}, whose doctor pins an older extension. `
+    + `Publishing ${zipVersion} to the store would break doctor on every installed app once Chrome auto-updates. `
+    + `Ship a mattstack release that bundles fast-browser ${ownVersion} first, then publish.`
+  );
+}
+
 async function realExec(argv) {
   try {
     const { stdout, stderr } = await execFileP(argv[0], argv.slice(1), { maxBuffer: 64 * 1024 * 1024 });
@@ -102,9 +153,17 @@ async function realReadSecret(service) {
 
 export async function runPublish(deps) {
   const {
-    fetchFn, execFn, readSecret, readFile: readFileFn, readLock, zipPath, dryRun,
+    fetchFn, execFn, readSecret, readFile: readFileFn, readLock, readPackage, zipPath, dryRun,
     out = console.log, err = console.error,
   } = deps;
+
+  const zipVersion = await manifestVersionFromZip(execFn, zipPath);
+  try {
+    assertShippedAppBundles(await shippedFastBrowser(fetchFn), (await readPackage()).version, zipVersion);
+  } catch (e) {
+    err(String(e.message ?? e));
+    return 1;
+  }
 
   const creds = {
     clientId: await readSecret(KEYCHAIN_SERVICES.clientId),
@@ -123,7 +182,6 @@ export async function runPublish(deps) {
     err('runtime-lock.json has no extension.id');
     return 1;
   }
-  const zipVersion = await manifestVersionFromZip(execFn, zipPath);
   assertLockCoherence(lock, zipVersion);
 
   if (dryRun) {
@@ -155,6 +213,7 @@ if (invokedDirectly) {
     readSecret: realReadSecret,
     readFile,
     readLock: async () => JSON.parse(await readFile(new URL('../runtime-lock.json', import.meta.url), 'utf8')),
+    readPackage: async () => JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')),
     zipPath,
     dryRun,
   }).catch((e) => {
